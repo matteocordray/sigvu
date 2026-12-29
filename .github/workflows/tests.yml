@@ -66,6 +66,22 @@ jobs:
         uv pip install -e .
       shell: bash
         
+    - name: Diagnose Qt runtime (Linux)
+      if: runner.os == 'Linux' && matrix.python-version == '3.12'
+      run: |
+        uv run python - <<'PY'
+        from PyQt6.QtCore import QLibraryInfo, QT_VERSION_STR
+        import PyQt6.QtCore as qt_core
+        version = QLibraryInfo.version()
+        print("QtCore module:", qt_core.__file__)
+        print("Qt compiled:", QT_VERSION_STR)
+        print("Qt runtime:", version.majorVersion(), version.minorVersion(), version.microVersion())
+        print("Qt libraries:", QLibraryInfo.path(QLibraryInfo.LibraryPath.LibrariesPath))
+        print("Qt plugins:", QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath))
+        PY
+        uv run python -c 'import PyQt6.QtCore as c, PyQt6.QtGui as g, PyQt6.QtWidgets as w; print(c.__file__); print(g.__file__); print(w.__file__)' | xargs -I{} ldd {} | grep -E 'Qt6|not found' || true
+        dpkg -l | grep -E 'qt6|libqt6' || true
+
     - name: Run tests with pytest (Linux)
       if: runner.os == 'Linux'
       env:
